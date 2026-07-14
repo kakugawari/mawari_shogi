@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<title>まわり将棋</title>
+<meta name="theme-color" content="#14171d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="まわり将棋">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sumi:#14171d; --sumi2:#1b1f27;
+  --ai:#1d2a3a; --ai2:#223349;
+  --wood-hi:#d3a76a; --wood:#b5814e; --wood-lo:#8a5c34; --wood-edge:#5f3f22;
+  --gold:#d9b44a; --gold-hi:#f3dc8b; --gold-lo:#a07c26; --engrave:#5c430f;
+  --shu:#cf4433; --shu-lo:#8f2a20;
+  --gun:#3d7a95; --gun-lo:#255064;
+  --washi:#ece2cf; --washi-dim:#a99c84;
+  --line:rgba(236,226,207,.14);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:"Shippori Mincho",serif;
+  background:
+    radial-gradient(120% 80% at 50% -10%, #26313f 0%, rgba(38,49,63,0) 55%),
+    radial-gradient(90% 60% at 50% 115%, #1c2530 0%, rgba(28,37,48,0) 60%),
+    var(--sumi);
+  color:var(--washi);
+  overflow:hidden;
+  position:fixed; inset:0;
+  display:flex; flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+button{font-family:inherit; color:inherit; cursor:pointer; border:none; background:none}
+.screen{position:absolute; inset:0; display:flex; flex-direction:column; opacity:0; pointer-events:none; transition:opacity .4s ease}
+.screen.on{opacity:1; pointer-events:auto}
+
+/* ===== MENU ===== */
+#menu{align-items:center; justify-content:center; gap:0; padding:24px}
+.brand{display:flex; gap:18px; align-items:center; margin-bottom:6px}
+.brand .vtitle{
+  font-family:"Yuji Syuku",serif; font-size:clamp(46px,15vw,84px); line-height:1.02;
+  writing-mode:vertical-rl; letter-spacing:.06em;
+  color:transparent; background:linear-gradient(150deg,var(--gold-hi),var(--gold) 45%,var(--gold-lo));
+  -webkit-background-clip:text; background-clip:text;
+  text-shadow:none; filter:drop-shadow(0 2px 6px rgba(0,0,0,.5));
+}
+.brand .seal{
+  writing-mode:vertical-rl; align-self:flex-start; margin-top:8px;
+  font-family:"Yuji Syuku",serif; font-size:13px; letter-spacing:.35em;
+  color:var(--washi); background:var(--shu); padding:14px 5px; border-radius:4px;
+  box-shadow:0 2px 8px rgba(0,0,0,.4);
+}
+.tagline{font-size:13px; letter-spacing:.28em; color:var(--washi-dim); margin:14px 0 30px}
+.menu-panel{width:min(420px,92vw); display:flex; flex-direction:column; gap:16px}
+.field-label{font-family:"Zen Kaku Gothic New"; font-size:12px; letter-spacing:.2em; color:var(--washi-dim); margin-bottom:8px; text-align:center}
+.toggle{display:flex; gap:0; background:var(--sumi2); border:1px solid var(--line); border-radius:12px; padding:5px; overflow:hidden}
+.toggle button{
+  flex:1; padding:12px 8px; border-radius:8px; font-size:15px; font-weight:700;
+  color:var(--washi-dim); transition:.25s; line-height:1.35;
+}
+.toggle button .sub{display:block; font-family:"Zen Kaku Gothic New"; font-size:10.5px; font-weight:400; letter-spacing:.04em; margin-top:3px; opacity:.85}
+.toggle button.sel{background:linear-gradient(160deg,var(--ai2),var(--ai)); color:var(--gold-hi); box-shadow:inset 0 0 0 1px rgba(217,180,74,.4)}
+.ladder-preview{
+  font-family:"Zen Kaku Gothic New"; font-size:12px; color:var(--washi-dim);
+  text-align:center; line-height:1.9; letter-spacing:.04em; min-height:34px;
+  padding:2px 6px; word-break:keep-all;
+}
+.ladder-preview b{color:var(--gold); font-family:"Shippori Mincho"; font-weight:700}
+.btn-primary{
+  padding:16px; border-radius:14px; font-size:19px; font-weight:800; letter-spacing:.12em;
+  color:var(--sumi);
+  background:linear-gradient(165deg,var(--gold-hi),var(--gold) 55%,var(--gold-lo));
+  box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.btn-primary:active{transform:translateY(1px)}
+.btn-ghost{
+  padding:13px; border-radius:12px; font-size:14px; letter-spacing:.14em; font-weight:500;
+  color:var(--washi); border:1px solid var(--line); background:var(--sumi2);
+}
+.menu-foot{margin-top:22px; font-family:"Zen Kaku Gothic New"; font-size:10px; letter-spacing:.16em; color:#6b6252}
+
+/* ===== GAME ===== */
+#game{padding:calc(env(safe-area-inset-top) + 4px) 12px calc(env(safe-area-inset-bottom) + 4px); gap:8px}
+.czone{display:flex; flex-direction:column; gap:8px; flex:none}
+.czone.top{transform:rotate(180deg)}
+.pcard{
+  display:flex; align-items:center; gap:9px; padding:8px 11px;
+  background:var(--sumi2); border:1px solid var(--line); border-radius:13px;
+  transition:.3s; position:relative; overflow:hidden;
+}
+.pcard.active{border-color:transparent; box-shadow:0 0 0 1.5px var(--gold), 0 4px 16px rgba(217,180,74,.18)}
+.pcard.active::before{content:""; position:absolute; inset:0; background:radial-gradient(120% 100% at 0 0,rgba(217,180,74,.10),transparent 60%)}
+.ptoken{flex:none; width:40px; height:44px; position:relative}
+.pname{font-family:"Zen Kaku Gothic New"; font-size:10px; letter-spacing:.14em; color:var(--washi-dim)}
+.prank{font-size:12px; color:var(--washi); font-family:"Zen Kaku Gothic New"; margin-top:2px}
+.prank b{font-family:"Shippori Mincho"; font-weight:700; font-size:15px; color:var(--gold)}
+.pinfo{flex:1; min-width:0}
+.mini-btn{flex:none; width:42px; padding:6px 0; border-radius:10px; text-align:center;
+  font-family:"Zen Kaku Gothic New"; font-size:9.5px; letter-spacing:.05em; line-height:1.25;
+  color:var(--washi-dim); border:1px solid var(--line); background:rgba(0,0,0,.18)}
+.mini-btn .g{display:block; font-family:"Shippori Mincho"; font-size:15px; color:var(--gold); margin-bottom:1px}
+.mini-btn:active{background:rgba(0,0,0,.32)}
+
+.board-wrap{flex:1; display:flex; align-items:center; justify-content:center; min-height:0}
+.board{
+  width:min(90vw, 50vh, 430px); aspect-ratio:1;
+  display:grid; grid-template:repeat(9,1fr)/repeat(9,1fr);
+  gap:2px; padding:12px; border-radius:20px;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.15)),
+    repeating-linear-gradient(96deg, var(--wood) 0 7px, var(--wood-lo) 7px 9px, var(--wood) 9px 15px),
+    var(--wood);
+  box-shadow:
+    0 20px 44px rgba(0,0,0,.55),
+    inset 0 0 0 2px var(--wood-edge),
+    inset 0 0 30px rgba(60,36,14,.6);
+  position:relative;
+}
+.cell{
+  position:relative; border-radius:6px;
+  background:linear-gradient(160deg, rgba(255,246,230,.10), rgba(60,36,14,.14));
+  box-shadow:inset 0 0 0 1px rgba(95,63,34,.35);
+}
+.cell.corner{
+  background:linear-gradient(160deg, rgba(207,68,51,.16), rgba(60,36,14,.22));
+  box-shadow:inset 0 0 0 1px rgba(217,180,74,.45);
+}
+.cell.corner::after{
+  content:"角"; position:absolute; inset:0; display:grid; place-items:center;
+  font-family:"Yuji Syuku"; font-size:min(3.4vw,17px); color:rgba(236,226,207,.32);
+}
+.cell.start1::after{content:"先"; color:rgba(207,68,51,.6)}
+.cell.start2::after{content:"後"; color:rgba(61,122,149,.75)}
+.center{
+  grid-row:2/9; grid-column:2/9; border-radius:12px; margin:2px;
+  background:
+    radial-gradient(90% 90% at 50% 40%, rgba(60,36,14,.15), rgba(60,36,14,.42)),
+    var(--wood-lo);
+  box-shadow:inset 0 2px 14px rgba(60,36,14,.7), inset 0 0 0 1px rgba(217,180,74,.18);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+  padding:10px; text-align:center; transition:transform .35s ease;
+}
+.center.flip{transform:rotate(180deg)}
+.center .kicker{font-family:"Zen Kaku Gothic New"; font-size:10px; letter-spacing:.3em; color:rgba(236,226,207,.5)}
+.center .msg{font-size:min(4.2vw,18px); line-height:1.5; color:var(--washi); font-weight:700; min-height:2.6em; display:flex; align-items:center; padding:0 4px}
+.center .msg .hl{color:var(--gold-hi)}
+.center .msg .shu{color:#ff8a7a}
+
+/* piece token (pentagon) */
+.piece{
+  position:absolute; inset:9%; 
+  clip-path:polygon(50% 0,88% 24%,100% 100%,0 100%,12% 24%);
+  display:grid; place-items:center;
+  font-family:"Shippori Mincho"; font-weight:800;
+  font-size:min(4.4vw,20px); line-height:1;
+  color:var(--engrave);
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));
+  transition:transform .25s;
+}
+.piece.gold{background:linear-gradient(165deg,var(--gold-hi),var(--gold) 55%,var(--gold-lo))}
+.piece.shu{box-shadow:inset 0 0 0 2px var(--shu)}
+.piece.gun{box-shadow:inset 0 0 0 2px var(--gun)}
+.piece.dual1{inset:4% 40% 34% 6%; font-size:min(3vw,13px)}
+.piece.dual2{inset:34% 6% 4% 40%; font-size:min(3vw,13px)}
+.piece.down{transform:rotate(180deg)}
+.piece.down.dual2{transform:rotate(180deg)}
+.pcard .piece{position:absolute; inset:0}
+
+/* dice tray */
+.tray{
+  display:flex; flex-direction:column; gap:10px; padding:4px 2px 2px;
+}
+.coins{display:flex; gap:10px; justify-content:center; align-items:center; min-height:60px; margin:2px 0 14px}
+.coin{
+  width:clamp(38px,11vw,52px); height:clamp(38px,11vw,52px); border-radius:50%; position:relative;
+  display:grid; place-items:center;
+  background:radial-gradient(circle at 35% 30%, var(--gold-hi), var(--gold) 55%, var(--gold-lo));
+  box-shadow:0 4px 10px rgba(0,0,0,.45), inset 0 0 0 2px rgba(92,67,15,.5), inset 0 2px 6px rgba(255,255,255,.4);
+  font-family:"Shippori Mincho"; font-weight:800; font-size:clamp(18px,5.4vw,24px); color:var(--engrave);
+  transition:transform .3s;
+}
+.coin .pt{position:absolute; bottom:-15px; font-family:"Zen Kaku Gothic New"; font-size:10px; letter-spacing:.06em; color:var(--washi-dim); white-space:nowrap}
+.coin.spin{animation:spin .28s linear infinite}
+@keyframes spin{to{transform:rotateY(360deg)}}
+.coin.ura{background:radial-gradient(circle at 35% 30%,#e8d9b0,#c9b47e 55%,#8f7a44); color:transparent}
+.coin.yoko{width:clamp(15px,4vw,20px); background:radial-gradient(circle at 40% 30%,var(--gold-hi),var(--gold-lo)); font-size:0}
+.coin.tate{width:clamp(11px,3vw,14px); height:clamp(46px,12.5vw,60px); border-radius:20px; font-size:0}
+.coin.saka{background:radial-gradient(circle at 35% 30%,#ffe9a6,var(--gold) 55%,#7a5a12); color:var(--shu); transform:rotate(180deg); box-shadow:0 0 16px rgba(217,180,74,.8),inset 0 0 0 2px var(--shu)}
+
+.actions{display:flex; gap:10px}
+.roll-btn{
+  width:100%; padding:15px; border-radius:14px; font-size:18px; font-weight:800; letter-spacing:.18em;
+  color:var(--sumi); background:linear-gradient(165deg,var(--gold-hi),var(--gold) 55%,var(--gold-lo));
+  box-shadow:0 6px 16px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.4); transition:.2s;
+}
+.roll-btn:active{transform:translateY(1px)}
+/* 待機側：背景に溶け込む押せない表示 */
+.roll-btn.dim{
+  color:var(--washi-dim); background:var(--sumi2);
+  box-shadow:inset 0 0 0 1px var(--line); font-weight:700; letter-spacing:.14em;
+}
+.roll-btn.dim:active{transform:none}
+.roll-btn:disabled{cursor:default}
+/* ひとり（CPU）モード：上ゾーンは回転しない・振るボタンは出さず状態表示 */
+.cpu-status{display:none}
+#game.solo .czone.top{transform:none}
+#game.solo #rollBtn2{display:none}
+#game.solo .cpu-status{
+  display:block; text-align:center; padding:13px; border-radius:14px;
+  font-family:"Zen Kaku Gothic New"; font-size:13px; letter-spacing:.12em;
+  color:var(--washi-dim); background:var(--sumi2); box-shadow:inset 0 0 0 1px var(--line);
+}
+#game.solo .cpu-status.thinking{color:var(--gold-hi); box-shadow:inset 0 0 0 1px rgba(217,180,74,.4)}
+
+/* ===== overlays ===== */
+.overlay{position:absolute; inset:0; background:rgba(10,12,16,.72); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:20px; opacity:0; pointer-events:none; transition:.3s; z-index:20}
+.overlay.on{opacity:1; pointer-events:auto}
+.sheet{
+  width:min(440px,94vw); max-height:88vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  background:linear-gradient(180deg,var(--sumi2),var(--sumi)); border:1px solid var(--line);
+  border-radius:18px; padding:22px 20px 18px; box-shadow:0 24px 60px rgba(0,0,0,.6);
+}
+.sheet h2{font-family:"Yuji Syuku"; font-size:24px; letter-spacing:.1em; color:var(--gold-hi); text-align:center; margin-bottom:4px}
+.sheet .sub{font-family:"Zen Kaku Gothic New"; font-size:11px; letter-spacing:.2em; color:var(--washi-dim); text-align:center; margin-bottom:18px}
+.tbl{width:100%; border-collapse:collapse; font-size:14px}
+.tbl td{padding:9px 4px; border-bottom:1px solid var(--line); vertical-align:middle}
+.tbl td:first-child{font-weight:700; white-space:nowrap}
+.tbl td:last-child{text-align:right; color:var(--washi-dim); font-family:"Zen Kaku Gothic New"; font-size:12.5px}
+.tbl .pt{font-family:"Shippori Mincho"; font-weight:800; color:var(--gold); font-size:17px}
+.tbl .rare td:first-child{color:#ff9080}
+.sec-h{font-family:"Zen Kaku Gothic New"; font-size:11px; letter-spacing:.24em; color:var(--gold); margin:20px 0 4px; padding-bottom:4px; border-bottom:1px solid rgba(217,180,74,.25)}
+.chip{display:inline-block; font-family:"Shippori Mincho"; font-weight:700; color:var(--gold); background:rgba(217,180,74,.1); border:1px solid rgba(217,180,74,.3); border-radius:6px; padding:1px 7px; margin:2px 2px}
+.ladder-row{font-size:13px; line-height:2; color:var(--washi); font-family:"Zen Kaku Gothic New"}
+.sheet-close{margin-top:20px; width:100%; padding:13px; border-radius:12px; font-size:15px; font-weight:700; letter-spacing:.1em; color:var(--sumi); background:linear-gradient(165deg,var(--gold-hi),var(--gold),var(--gold-lo))}
+.win-mark{font-family:"Yuji Syuku"; font-size:64px; text-align:center; margin:6px 0 4px; color:transparent; background:linear-gradient(150deg,var(--gold-hi),var(--gold-lo)); -webkit-background-clip:text; background-clip:text}
+.win-sub{text-align:center; font-size:15px; color:var(--washi); margin-bottom:6px}
+
+/* gold foil celebration */
+#foil{position:absolute; inset:0; pointer-events:none; z-index:18; overflow:hidden}
+.foil{position:absolute; top:-24px; width:11px; height:15px;
+  background:linear-gradient(135deg,var(--gold-hi),var(--gold) 50%,var(--gold-lo));
+  box-shadow:0 0 4px rgba(217,180,74,.5);
+  will-change:transform,opacity;
+}
+@keyframes foilfall{
+  0%{transform:translateY(-10vh) rotate(0deg); opacity:0}
+  8%{opacity:1}
+  100%{transform:translateY(110vh) rotate(720deg); opacity:.9}
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== MENU ===================== -->
+<section id="menu" class="screen on">
+  <div class="brand">
+    <div class="vtitle">まわり将棋</div>
+    <div class="seal">回り将棋</div>
+  </div>
+  <div class="tagline">金 四 枚 を 振 っ て 出 世 す る</div>
+
+  <div class="menu-panel">
+    <div>
+      <div class="field-label">あそびかた</div>
+      <div class="toggle" id="modeToggle">
+        <button data-m="duo" class="sel">二人で対局<span class="sub">盤を挟んで向かい合う</span></button>
+        <button data-m="solo">ひとりで対局<span class="sub">CPUと運だめし</span></button>
+      </div>
+    </div>
+    <div>
+      <div class="field-label">出世ルート</div>
+      <div class="toggle" id="versionToggle">
+        <button data-v="omote" class="sel">表だけ<span class="sub">基本の駒だけを昇る</span></button>
+        <button data-v="both">表 裏<span class="sub">成駒も挟んでじっくり</span></button>
+      </div>
+      <div class="ladder-preview" id="ladderPreview"></div>
+    </div>
+    <button class="btn-primary" id="startBtn">対局をはじめる</button>
+    <button class="btn-ghost" id="menuRulesBtn">金の点数表を見る</button>
+  </div>
+  <div class="menu-foot">先手＝王 ・ 後手／CPU＝玉</div>
+</section>
+
+<!-- ===================== GAME ===================== -->
+<section id="game" class="screen">
+  <div id="foil"></div>
+
+  <!-- 後手（上・180°回転で相手に正対） -->
+  <div class="czone top" id="zone2">
+    <div class="pcard" id="card2">
+      <div class="ptoken"><div class="piece gold gun down" id="tk2">歩</div></div>
+      <div class="pinfo"><div class="pname">後手・玉</div><div class="prank">現在 <b id="rank2">歩</b></div></div>
+      <button class="mini-btn rules-btn"><span class="g">金</span>点数</button>
+      <button class="mini-btn quit-btn"><span class="g">◧</span>戻る</button>
+    </div>
+    <button class="roll-btn" id="rollBtn2">金を振る</button>
+    <div class="cpu-status" id="cpuStatus">CPU</div>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+
+  <!-- 先手（下・自分側） -->
+  <div class="czone bottom" id="zone1">
+    <div class="pcard active" id="card1">
+      <div class="ptoken"><div class="piece gold shu" id="tk1">歩</div></div>
+      <div class="pinfo"><div class="pname">先手・王</div><div class="prank">現在 <b id="rank1">歩</b></div></div>
+      <button class="mini-btn rules-btn"><span class="g">金</span>点数</button>
+      <button class="mini-btn quit-btn"><span class="g">◧</span>戻る</button>
+    </div>
+    <button class="roll-btn" id="rollBtn1">金を振る</button>
+  </div>
+</section>
+
+<!-- ===================== RULES SHEET ===================== -->
+<div class="overlay" id="rulesOverlay">
+  <div class="sheet">
+    <h2>金の点数</h2>
+    <div class="sub">こ ま の か た ち で き ま る</div>
+    <table class="tbl">
+      <tr><td>表（金の字）</td><td><span class="pt">1</span></td></tr>
+      <tr><td>裏</td><td><span class="pt">0</span></td></tr>
+      <tr><td>横に立つ</td><td><span class="pt">5</span></td></tr>
+      <tr><td>縦に立つ</td><td><span class="pt">10</span></td></tr>
+      <tr class="rare"><td>逆さに立つ</td><td><span class="pt">100</span> 超レア</td></tr>
+    </table>
+
+    <div class="sec-h">特別役（四枚そろい）</div>
+    <table class="tbl">
+      <tr><td>全部 表</td><td>スタートへ戻って昇格</td></tr>
+      <tr><td>全部 裏</td><td>その場で昇格</td></tr>
+    </table>
+
+    <div class="sec-h">盤のきまり</div>
+    <table class="tbl">
+      <tr><td>角にピタリ</td><td>次の角までワープ</td></tr>
+      <tr><td>スタート通過</td><td>一周ごとに昇格</td></tr>
+    </table>
+
+    <div class="sec-h">出世ルート</div>
+    <div class="ladder-row" id="ladderFull"></div>
+
+    <div class="sec-h">勝ち</div>
+    <table class="tbl">
+      <tr><td>王／玉まで昇格</td><td>スタートへ戻ればゴール</td></tr>
+    </table>
+
+    <button class="sheet-close" id="rulesClose">とじる</button>
+  </div>
+</div>
+
+<!-- ===================== WIN SHEET ===================== -->
+<div class="overlay" id="winOverlay">
+  <div class="sheet">
+    <div class="win-mark" id="winMark">王</div>
+    <div class="win-sub" id="winSub"></div>
+    <div class="sub" id="winFlavor">最 後 ま で 昇 り つ め た</div>
+    <button class="sheet-close" id="winClose">もう一局</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* =======================================================
+   調整パラメータ：コイン1枚が各状態になる確率（合計1.0）
+   逆さ立ち(100)は「めちゃくちゃ低く」設定。ここを触れば感覚で調整可。
+   ======================================================= */
+const PROBS = {
+  omote: 0.4866,   // 表 …… 1点
+  ura:   0.4866,   // 裏 …… 0点
+  yoko:  0.0180,   // 横立ち 5点
+  tate:  0.0080,   // 縦立ち 10点
+  saka:  0.0008    // 逆さ立ち 100点（超レア）
+};
+const MOVE_STEP_MS = 140;   // 1マス進む速さ
+
+/* =======================================================
+   和風サウンド（Web Audio・外部音源なし）＋ 金箔演出
+   ======================================================= */
+let AC=null, muted=false;
+function ac(){
+  if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return null;} }
+  if(AC&&AC.state==='suspended') AC.resume();
+  return AC;
+}
+function tone(freq,start,dur,opt={}){
+  const c=ac(); if(!c||muted) return;
+  const {type='sine',gain=0.2,glideTo=null}=opt;
+  const t0=c.currentTime+start;
+  const o=c.createOscillator(), g=c.createGain();
+  o.type=type; o.frequency.setValueAtTime(freq,t0);
+  if(glideTo) o.frequency.exponentialRampToValueAtTime(glideTo,t0+dur);
+  g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(gain,t0+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  o.connect(g).connect(c.destination); o.start(t0); o.stop(t0+dur+0.03);
+}
+function noiseBurst(start,dur,opt={}){
+  const c=ac(); if(!c||muted) return;
+  const {gain=0.3,freq=1200,q=1,type='bandpass'}=opt;
+  const t0=c.currentTime+start;
+  const len=Math.max(1,Math.floor(c.sampleRate*dur));
+  const buf=c.createBuffer(1,len,c.sampleRate); const d=buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
+  const src=c.createBufferSource(); src.buffer=buf;
+  const f=c.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=q;
+  const g=c.createGain(); g.gain.value=gain;
+  src.connect(f).connect(g).connect(c.destination); src.start(t0);
+}
+function taiko(start=0,gain=0.55){                 // 太鼓の一打
+  tone(150,start,0.30,{type:'sine',gain,glideTo:58});
+  noiseBurst(start,0.10,{gain:gain*0.35,freq:220,q:0.7,type:'lowpass'});
+}
+function suzu(freq,start=0,gain=0.22){              // 鈴（倍音つき）
+  tone(freq,start,0.9,{type:'sine',gain});
+  tone(freq*2.01,start,0.6,{type:'sine',gain:gain*0.45});
+  tone(freq*3.02,start,0.4,{type:'triangle',gain:gain*0.2});
+}
+const WA=[587.33,659.25,783.99,880.0,1046.5];      // 和風ペンタトニック D E G A C
+function sfxThrow(){                                // 金四枚を振る
+  for(let i=0;i<5;i++) noiseBurst(i*0.07,0.06,{gain:0.22,freq:900+Math.random()*700,q:1.5});
+}
+function sfxLand(kind){                             // 出目確定
+  if(kind==='saka'){                               // 逆さ立ち＝特別
+    tone(392,0,0.5,{type:'triangle',gain:0.18,glideTo:1568});
+    suzu(1046.5,0.12,0.28); suzu(1318.5,0.28,0.22); taiko(0.02,0.5);
+  }else if(kind==='stand'){ suzu(880,0,0.18); noiseBurst(0,0.05,{gain:0.2,freq:2000,q:2}); }
+  else noiseBurst(0,0.05,{gain:0.16,freq:1500,q:2});
+}
+function sfxStep(){ noiseBurst(0,0.03,{gain:0.10,freq:700,q:1.2,type:'bandpass'}); }
+function sfxPromote(king){
+  suzu(WA[1],0,0.24); suzu(WA[3],0.12,0.24);
+  if(king){ suzu(WA[4],0.26,0.26); taiko(0.02,0.4); }
+}
+function sfxWin(){
+  taiko(0,0.6);
+  WA.forEach((f,i)=>suzu(f,0.18+i*0.14,0.26));
+  taiko(0.18+WA.length*0.14,0.55);
+  tone(WA[2],0.9,1.2,{type:'sine',gain:0.14});
+  tone(WA[4],0.9,1.2,{type:'sine',gain:0.12});
+}
+
+function goldFoil(n=46){
+  const box=document.getElementById('foil'); if(!box) return;
+  box.innerHTML='';
+  for(let i=0;i<n;i++){
+    const f=document.createElement('div');
+    f.className='foil';
+    f.style.left=Math.random()*100+'vw';
+    const dur=2.6+Math.random()*2.2, delay=Math.random()*1.2;
+    f.style.animation=`foilfall ${dur}s cubic-bezier(.3,.1,.5,1) ${delay}s forwards`;
+    f.style.width=(7+Math.random()*8)+'px';
+    f.style.height=(10+Math.random()*10)+'px';
+    f.style.opacity=0.6+Math.random()*0.4;
+    box.appendChild(f);
+  }
+  setTimeout(()=>{ if(box) box.innerHTML=''; },6500);
+}
+
+/* ---- 出世ルート（駒表示は伝統的な成駒一文字。読みは別途） ---- */
+const LADDERS = {
+  omote: [
+    {t:'歩',n:'歩'}, {t:'香',n:'香'}, {t:'桂',n:'桂'}, {t:'銀',n:'銀'},
+    {t:'角',n:'角'}, {t:'飛',n:'飛'}, {t:'王',n:'王／玉',king:true}
+  ],
+  both: [
+    {t:'歩',n:'歩'}, {t:'と',n:'と金'}, {t:'香',n:'香'}, {t:'杏',n:'成香'},
+    {t:'桂',n:'桂'}, {t:'圭',n:'成桂'}, {t:'銀',n:'銀'}, {t:'全',n:'成銀'},
+    {t:'角',n:'角'}, {t:'馬',n:'馬'}, {t:'飛',n:'飛'}, {t:'龍',n:'龍'},
+    {t:'王',n:'王／玉',king:true}
+  ]
+};
+
+/* ---- 9×9盤の外周32マス（時計回り）→ grid行列(1-9) ---- */
+function buildRing(){
+  const ring=[];
+  for(let c=1;c<=9;c++) ring.push({r:1,c});      // 上辺 0-8
+  for(let r=2;r<=9;r++) ring.push({r,c:9});      // 右辺 9-16
+  for(let c=8;c>=1;c--) ring.push({r:9,c});      // 下辺 17-24
+  for(let r=8;r>=2;r--) ring.push({r,c:1});      // 左辺 25-31
+  return ring;
+}
+const RING = buildRing();          // length 32
+const N = RING.length;
+const CORNERS = [0,8,16,24];
+const START1 = 16;                 // 先手：右下・上向き
+const START2 = 0;                  // 後手：左上・下向き
+const DIR = -1;                    // 進行方向（-1＝反時計回り）
+
+const state = {
+  version:'omote',
+  mode:'duo',                      // 'duo'=二人 / 'solo'=CPU
+  cpu:1,                           // ひとりモードでCPUが操作するプレイヤー（後手）
+  ladder:LADDERS.omote,
+  turn:0,                          // 0=先手,1=後手
+  pos:[START1,START2],
+  rank:[0,0],
+  skip:[false,false],
+  busy:false,
+  over:false
+};
+
+/* ---------- DOM ---------- */
+const $=s=>document.querySelector(s);
+const board=$('#board');
+
+/* ---------- MENU ---------- */
+function ladderText(v){
+  return LADDERS[v].map(x=>x.n).join(' → ');
+}
+function refreshPreview(){
+  $('#ladderPreview').innerHTML = LADDERS[state.version].map((x,i)=>
+    i===LADDERS[state.version].length-1?`<b>${x.n}</b>`:x.n).join(' <span style="opacity:.5">→</span> ');
+  $('#ladderFull').innerHTML = LADDERS[state.version].map(x=>`<span class="chip">${x.n}</span>`).join('');
+}
+$('#versionToggle').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  state.version=b.dataset.v;
+  [...$('#versionToggle').children].forEach(x=>x.classList.toggle('sel',x===b));
+  refreshPreview();
+});
+$('#modeToggle').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  state.mode=b.dataset.m;
+  [...$('#modeToggle').children].forEach(x=>x.classList.toggle('sel',x===b));
+});
+
+/* ---------- board render ---------- */
+function renderBoard(){
+  board.innerHTML='';
+  // center panel
+  const center=document.createElement('div');
+  center.className='center';
+  center.innerHTML=`<div class="kicker" id="centerKicker">先手の番</div>
+     <div class="coins" id="coins"></div>
+     <div class="msg" id="centerMsg">先手からどうぞ。金を振ってください。</div>`;
+  board.appendChild(center);
+  // ring cells
+  RING.forEach((p,i)=>{
+    const d=document.createElement('div');
+    d.className='cell';
+    d.id='cell'+i;
+    d.style.gridRow=p.r; d.style.gridColumn=p.c;
+    if(CORNERS.includes(i)) d.classList.add('corner');
+    if(i===START1) d.classList.add('start1');
+    if(i===START2) d.classList.add('start2');
+    board.appendChild(d);
+  });
+  placePieces();
+}
+function pieceHTML(pl,extra){
+  const l=state.ladder[state.rank[pl]];
+  let t=l.t;
+  if(l.king) t = pl===0?'王':'玉';
+  const col = pl===0?'shu':'gun';
+  const down = pl===1?'down':'';           // 後手は下向き
+  return `<div class="piece gold ${col} ${down} ${extra||''}">${t}</div>`;
+}
+function placePieces(){
+  RING.forEach((p,i)=>{const c=$('#cell'+i); if(c) c.querySelectorAll('.piece').forEach(e=>e.remove());});
+  const same = state.pos[0]===state.pos[1];
+  for(let pl=0;pl<2;pl++){
+    const cell=$('#cell'+state.pos[pl]); if(!cell) continue;
+    const extra = same ? (pl===0?'dual1':'dual2') : '';
+    cell.insertAdjacentHTML('beforeend', pieceHTML(pl,extra));
+  }
+}
+function updateCards(){
+  for(let pl=0;pl<2;pl++){
+    const l=state.ladder[state.rank[pl]];
+    let t=l.t; if(l.king) t= pl===0?'王':'玉';
+    $('#tk'+(pl+1)).textContent=t;
+    $('#rank'+(pl+1)).textContent=l.n;
+  }
+  const ready = !state.busy && !state.over;
+  toggleRoll($('#rollBtn1'), ready && state.turn===0);
+  toggleRoll($('#rollBtn2'), ready && state.turn===1);
+  $('#card1').classList.toggle('active', state.turn===0 && !state.over);
+  $('#card2').classList.toggle('active', state.turn===1 && !state.over);
+  const c=document.querySelector('.center');
+  if(c) c.classList.toggle('flip', state.mode==='duo' && state.turn===1);   // 二人時のみ手番側へ正対
+  // ひとりモードのCPU状態表示
+  const cs=$('#cpuStatus');
+  if(cs && state.mode==='solo'){
+    const cpuTurn = state.turn===state.cpu && !state.over;
+    cs.classList.toggle('thinking', cpuTurn && state.busy);
+    cs.textContent = state.over ? 'CPU'
+                   : cpuTurn ? (state.busy?'振っています…':'CPUの番') : 'CPU';
+  }
+}
+function toggleRoll(btn,active){ if(!btn) return; btn.classList.toggle('dim',!active); btn.disabled=!active; }
+function setMsg(html){ const m=$('#centerMsg'); if(m) m.innerHTML=html; }
+function setKicker(txt){ const k=$('#centerKicker'); if(k) k.textContent=txt; }
+
+/* ---------- coins ---------- */
+const COIN_META={
+  omote:{cls:'',    face:'金', pt:'表 1'},
+  ura:  {cls:'ura', face:'',  pt:'裏 0'},
+  yoko: {cls:'yoko',face:'',  pt:'横 5'},
+  tate: {cls:'tate',face:'',  pt:'縦 10'},
+  saka: {cls:'saka',face:'金',pt:'逆さ 100'}
+};
+function renderCoins(states,spinning){
+  const coinsEl=document.getElementById('coins'); if(!coinsEl) return;
+  coinsEl.innerHTML='';
+  for(let i=0;i<4;i++){
+    const s=states?states[i]:'omote';
+    const m=COIN_META[s];
+    const d=document.createElement('div');
+    d.className='coin '+(spinning?'spin':m.cls);
+    d.innerHTML = spinning?'金':(m.face + `<span class="pt">${m.pt}</span>`);
+    coinsEl.appendChild(d);
+  }
+}
+
+/* ---------- roll logic ---------- */
+function pickCoin(){
+  const r=Math.random(); let acc=0;
+  for(const k of ['omote','ura','yoko','tate','saka']){
+    acc+=PROBS[k]; if(r<acc) return k;
+  }
+  return 'omote';
+}
+const POINTS={omote:1,ura:0,yoko:5,tate:10,saka:100};
+
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+async function doRoll(){
+  if(state.busy||state.over) return;
+  const pl=state.turn;
+
+  state.busy=true;
+  updateCards();                 // 振っている間はボタンをdim
+  const isCpu = state.mode==='solo' && pl===state.cpu;
+  setKicker(isCpu ? 'CPUの番' : (pl===0?'先手の番':'後手の番'));
+  setMsg(isCpu ? 'CPUが振っています…' : '金を振っています…');
+
+  // spin animation
+  sfxThrow();
+  renderCoins(null,true);
+  await sleep(700);
+
+  // result
+  const states=[pickCoin(),pickCoin(),pickCoin(),pickCoin()];
+  renderCoins(states,false);
+  sfxLand(states.includes('saka')?'saka':(states.some(s=>s==='yoko'||s==='tate')?'stand':'flat'));
+  await sleep(500);
+
+  // evaluate
+  const allOmote = states.every(s=>s==='omote');
+  const allUra   = states.every(s=>s==='ura');
+
+  if(allOmote){
+    setMsg('<span class="hl">全部 表！</span> スタートへ戻って昇格');
+    await sleep(1100);
+    state.pos[pl] = pl===0?START1:START2;
+    placePieces();
+    await crossStart(pl,true);   // treat as arriving at start → promote / win
+    return finish();
+  }
+  if(allUra){
+    setMsg('<span class="hl">全部 裏！</span> その場で昇格');
+    await sleep(1000);
+    promote(pl);
+    return finish();
+  }
+
+  // normal sum
+  const sum = states.reduce((a,s)=>a+POINTS[s],0);
+  const hasStand = states.some(s=>s==='yoko'||s==='tate'||s==='saka');
+  let note='';
+  if(states.includes('saka')) note=' <span class="shu">逆さ立ち！</span>';
+  else if(hasStand) note=' 立ち駒！';
+  setMsg(`合計 <span class="hl">${sum}</span> マス${note}`);
+  await sleep(sum>=50?1100:800);
+
+  if(sum>0) await moveBy(pl,sum);
+  else setMsg('動けず。その場で待機。');
+  await sleep(400);
+  finish();
+
+  function finish(){
+    if(state.over) return;
+    endTurn();
+  }
+}
+
+/* move step by step, handling start-cross & corner warp */
+async function moveBy(pl,n){
+  const startPos = pl===0?START1:START2;
+  for(let k=0;k<n;k++){
+    state.pos[pl]=(state.pos[pl]+DIR+N)%N;
+    placePieces();
+    if(n<=16 || k%3===0) sfxStep();
+    if(state.pos[pl]===startPos){
+      const won = await crossStart(pl,false);
+      if(won) return;
+    }
+    await sleep(n>40?60:MOVE_STEP_MS);
+  }
+  // corner warp (land exactly on a corner → advance to next corner, once)
+  if(CORNERS.includes(state.pos[pl])){
+    setMsg('角にピタリ！ 次の角までワープ');
+    await sleep(700);
+    for(let k=0;k<8;k++){
+      state.pos[pl]=(state.pos[pl]+DIR+N)%N;
+      placePieces();
+      if(state.pos[pl]===startPos){
+        const won=await crossStart(pl,false);
+        if(won) return;
+      }
+      await sleep(70);
+    }
+  }
+}
+
+/* returns true if this ended the game */
+async function crossStart(pl,silent){
+  const l=state.ladder[state.rank[pl]];
+  if(l.king){
+    // already king and back to start → WIN
+    win(pl);
+    return true;
+  }
+  promote(pl,silent);
+  return false;
+}
+
+function promote(pl,silent){
+  if(state.rank[pl] < state.ladder.length-1){
+    state.rank[pl]++;
+    const l=state.ladder[state.rank[pl]];
+    updateCards(); placePieces();
+    sfxPromote(!!l.king);
+    if(!silent){
+      if(l.king) setMsg(`<span class="hl">${pl===0?'王':'玉'}に昇格！</span> スタートへ戻れば勝ち`);
+      else setMsg(`<span class="hl">${l.n}に昇格！</span>`);
+    }
+  }
+}
+
+function endTurn(){
+  if(state.over) return;
+  state.busy=false;
+  state.turn=1-state.turn;
+  updateCards();                 // 手番側ボタンが点灯、相手側はdim
+  const cpuTurn = state.mode==='solo' && state.turn===state.cpu;
+  setKicker(cpuTurn ? 'CPUの番' : (state.turn===0?'先手の番':'後手の番'));
+  setTimeout(()=>{
+    if(state.over) return;
+    if(cpuTurn) setMsg('CPUの番です。');
+    else setMsg(`${state.turn===0?'先手':'後手'}の番。金を振ってください。`);
+  },1300);
+  // ひとりモード：CPUの番は自動で振る
+  if(cpuTurn) setTimeout(maybeCpuRoll, 1600);
+}
+
+function maybeCpuRoll(){
+  if(state.mode==='solo' && !state.over && !state.busy && state.turn===state.cpu){
+    doRoll();
+  }
+}
+
+function win(pl){
+  state.over=true; state.busy=true;
+  const mark = pl===0?'王':'玉';
+  const solo = state.mode==='solo';
+  const who = solo ? (pl===state.cpu?'CPU':'あなた') : (pl===0?'先手':'後手');
+  $('#winMark').textContent=mark;
+  $('#winSub').textContent = `${who}（${mark}）の勝ち`;
+  $('#winFlavor').textContent = solo && pl===state.cpu ? 'ま た い ど め ま し ょ う' : '最 後 ま で 昇 り つ め た';
+  setMsg(`<span class="hl">${who}、ゴール！</span>`);
+  sfxWin(); goldFoil();
+  updateCards();                 // 両ボタンをdim
+  setTimeout(()=>$('#winOverlay').classList.add('on'),900);
+}
+
+/* ---------- screen flow ---------- */
+function startGame(){
+  state.ladder=LADDERS[state.version];
+  state.turn=0; state.pos=[START1,START2]; state.rank=[0,0];
+  state.skip=[false,false]; state.busy=false; state.over=false;
+  const solo = state.mode==='solo';
+  $('#game').classList.toggle('solo', solo);
+  $('#card2 .pname').textContent = solo ? 'CPU ・ 玉' : '後手・玉';
+  $('#tk2').classList.toggle('down', !solo);   // duoは回転で正立、soloは素で正立
+  renderBoard(); updateCards(); renderCoins(['omote','omote','omote','omote'],false);
+  $('#menu').classList.remove('on');
+  $('#game').classList.add('on');
+  setKicker('先手の番');
+  setMsg(solo ? 'あなたは先手。金を振ってください。' : '先手からどうぞ。金を振ってください。');
+}
+function toMenu(){
+  $('#game').classList.remove('on');
+  $('#menu').classList.add('on');
+}
+
+/* ---------- events ---------- */
+$('#startBtn').addEventListener('click',startGame);
+$('#rollBtn1').addEventListener('click',doRoll);
+$('#rollBtn2').addEventListener('click',doRoll);
+document.querySelectorAll('.quit-btn').forEach(b=>b.addEventListener('click',toMenu));
+document.querySelectorAll('.rules-btn').forEach(b=>b.addEventListener('click',()=>$('#rulesOverlay').classList.add('on')));
+$('#menuRulesBtn').addEventListener('click',()=>$('#rulesOverlay').classList.add('on'));
+$('#rulesClose').addEventListener('click',()=>$('#rulesOverlay').classList.remove('on'));
+$('#rulesOverlay').addEventListener('click',e=>{if(e.target===$('#rulesOverlay'))$('#rulesOverlay').classList.remove('on');});
+$('#winClose').addEventListener('click',()=>{$('#winOverlay').classList.remove('on'); toMenu();});
+
+/* ---------- init ---------- */
+refreshPreview();
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
