@@ -1,7 +1,7 @@
 /* まわり将棋 Service Worker
    キャッシュ更新時は下の CACHE 名の版数（v1→v2…）を上げるだけで、
    古いキャッシュが自動で破棄され、新しいファイルに入れ替わります。 */
-const CACHE = 'mawari-shogi-v2';
+const CACHE = 'mawari-shogi-v5';
 
 const CORE = [
   './',

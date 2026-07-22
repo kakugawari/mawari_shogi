@@ -44,10 +44,12 @@ button{font-family:inherit; color:inherit; cursor:pointer; border:none; backgrou
 .screen.on{opacity:1; pointer-events:auto}
 
 /* ===== MENU ===== */
-#menu{align-items:center; justify-content:center; gap:0; padding:24px}
+#menu{align-items:center; justify-content:flex-start; gap:0;
+  padding:calc(env(safe-area-inset-top) + 6vh) 24px calc(env(safe-area-inset-bottom) + 24px);
+  overflow-y:auto; -webkit-overflow-scrolling:touch}
 .brand{display:flex; gap:18px; align-items:center; margin-bottom:6px}
 .brand .vtitle{
-  font-family:"Yuji Syuku",serif; font-size:clamp(46px,15vw,84px); line-height:1.02;
+  font-family:"Yuji Syuku",serif; font-size:clamp(40px,12.5vw,70px); line-height:1.02;
   writing-mode:vertical-rl; letter-spacing:.06em;
   color:transparent; background:linear-gradient(150deg,var(--gold-hi),var(--gold) 45%,var(--gold-lo));
   -webkit-background-clip:text; background-clip:text;
@@ -59,7 +61,7 @@ button{font-family:inherit; color:inherit; cursor:pointer; border:none; backgrou
   color:var(--washi); background:var(--shu); padding:14px 5px; border-radius:4px;
   box-shadow:0 2px 8px rgba(0,0,0,.4);
 }
-.tagline{font-size:13px; letter-spacing:.28em; color:var(--washi-dim); margin:14px 0 30px}
+.tagline{font-size:13px; letter-spacing:.28em; color:var(--washi-dim); margin:12px 0 24px}
 .menu-panel{width:min(420px,92vw); display:flex; flex-direction:column; gap:16px}
 .field-label{font-family:"Zen Kaku Gothic New"; font-size:12px; letter-spacing:.2em; color:var(--washi-dim); margin-bottom:8px; text-align:center}
 .toggle{display:flex; gap:0; background:var(--sumi2); border:1px solid var(--line); border-radius:12px; padding:5px; overflow:hidden}
@@ -112,7 +114,7 @@ button{font-family:inherit; color:inherit; cursor:pointer; border:none; backgrou
 
 .board-wrap{flex:1; display:flex; align-items:center; justify-content:center; min-height:0}
 .board{
-  width:min(90vw, 50vh, 430px); aspect-ratio:1;
+  width:min(92vw, 56vh, 460px); aspect-ratio:1;
   display:grid; grid-template:repeat(9,1fr)/repeat(9,1fr);
   gap:2px; padding:12px; border-radius:20px;
   background:
@@ -150,6 +152,10 @@ button{font-family:inherit; color:inherit; cursor:pointer; border:none; backgrou
   padding:10px; text-align:center; transition:transform .35s ease;
 }
 .center.flip{transform:rotate(180deg)}
+.center.live{cursor:pointer; animation:tapPulse 1s ease-in-out infinite}
+.center.live.flip{animation:tapPulseFlip 1s ease-in-out infinite}
+@keyframes tapPulse{0%,100%{box-shadow:inset 0 2px 14px rgba(60,36,14,.7), inset 0 0 0 1px rgba(217,180,74,.18)} 50%{box-shadow:inset 0 2px 14px rgba(60,36,14,.7), inset 0 0 0 2px rgba(243,220,139,.7)}}
+@keyframes tapPulseFlip{0%,100%{box-shadow:inset 0 2px 14px rgba(60,36,14,.7), inset 0 0 0 1px rgba(217,180,74,.18); transform:rotate(180deg)} 50%{box-shadow:inset 0 2px 14px rgba(60,36,14,.7), inset 0 0 0 2px rgba(243,220,139,.7); transform:rotate(180deg)}}
 .center .kicker{font-family:"Zen Kaku Gothic New"; font-size:10px; letter-spacing:.3em; color:rgba(236,226,207,.5)}
 .center .msg{font-size:min(4.2vw,18px); line-height:1.5; color:var(--washi); font-weight:700; min-height:2.6em; display:flex; align-items:center; padding:0 4px}
 .center .msg .hl{color:var(--gold-hi)}
@@ -285,7 +291,6 @@ button{font-family:inherit; color:inherit; cursor:pointer; border:none; backgrou
       <div class="ladder-preview" id="ladderPreview"></div>
     </div>
     <button class="btn-primary" id="startBtn">対局をはじめる</button>
-    <button class="btn-ghost" id="menuRulesBtn">金の点数表を見る</button>
   </div>
   <div class="menu-foot">先手＝王 ・ 後手／CPU＝玉</div>
 </section>
@@ -302,7 +307,6 @@ button{font-family:inherit; color:inherit; cursor:pointer; border:none; backgrou
       <button class="mini-btn rules-btn"><span class="g">金</span>点数</button>
       <button class="mini-btn quit-btn"><span class="g">◧</span>戻る</button>
     </div>
-    <button class="roll-btn" id="rollBtn2">金を振る</button>
     <div class="cpu-status" id="cpuStatus">CPU</div>
   </div>
 
@@ -318,7 +322,6 @@ button{font-family:inherit; color:inherit; cursor:pointer; border:none; backgrou
       <button class="mini-btn rules-btn"><span class="g">金</span>点数</button>
       <button class="mini-btn quit-btn"><span class="g">◧</span>戻る</button>
     </div>
-    <button class="roll-btn" id="rollBtn1">金を振る</button>
   </div>
 </section>
 
@@ -508,6 +511,8 @@ const state = {
   rank:[0,0],
   skip:[false,false],
   busy:false,
+  spinning:false,                  // 金を回転中（タップ待ち）
+  spinStart:0,
   over:false
 };
 
@@ -583,9 +588,6 @@ function updateCards(){
     $('#tk'+(pl+1)).textContent=t;
     $('#rank'+(pl+1)).textContent=l.n;
   }
-  const ready = !state.busy && !state.over;
-  toggleRoll($('#rollBtn1'), ready && state.turn===0);
-  toggleRoll($('#rollBtn2'), ready && state.turn===1);
   $('#card1').classList.toggle('active', state.turn===0 && !state.over);
   $('#card2').classList.toggle('active', state.turn===1 && !state.over);
   const c=document.querySelector('.center');
@@ -599,7 +601,6 @@ function updateCards(){
                    : cpuTurn ? (state.busy?'振っています…':'CPUの番') : 'CPU';
   }
 }
-function toggleRoll(btn,active){ if(!btn) return; btn.classList.toggle('dim',!active); btn.disabled=!active; }
 function setMsg(html){ const m=$('#centerMsg'); if(m) m.innerHTML=html; }
 function setKicker(txt){ const k=$('#centerKicker'); if(k) k.textContent=txt; }
 
@@ -637,29 +638,44 @@ const POINTS={omote:1,ura:0,yoko:5,tate:10,saka:100};
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 
 async function doRoll(){
-  if(state.busy||state.over) return;
+  if(state.busy||state.over||state.spinning) return;
   const pl=state.turn;
 
   state.busy=true;
   updateCards();                 // 振っている間はボタンをdim
   const isCpu = state.mode==='solo' && pl===state.cpu;
   setKicker(isCpu ? 'CPUの番' : (pl===0?'先手の番':'後手の番'));
-  setMsg(isCpu ? 'CPUが振っています…' : '金を振っています…');
 
-  // spin animation
+  // 金を回し始める（止めるのはタップ／CPUは自動）
   sfxThrow();
   renderCoins(null,true);
-  await sleep(700);
+  state.spinning=true;
+  state.spinStart=Date.now();
+  const c=document.querySelector('.center'); if(c) c.classList.toggle('live', !isCpu);
+  setMsg(isCpu ? 'CPUが振っています…' : '金をタップして止める');
 
-  // result
+  if(isCpu) setTimeout(stopSpin, 700 + Math.random()*800);
+}
+
+/* 回転中の金を止めて出目を確定 */
+async function stopSpin(){
+  if(!state.spinning) return;
+  state.spinning=false;
+  const c=document.querySelector('.center'); if(c) c.classList.remove('live');
+  const pl=state.turn;
+
   const states=[pickCoin(),pickCoin(),pickCoin(),pickCoin()];
   renderCoins(states,false);
   sfxLand(states.includes('saka')?'saka':(states.some(s=>s==='yoko'||s==='tate')?'stand':'flat'));
   await sleep(500);
+  await resolveRoll(pl,states);
+}
 
-  // evaluate
+/* 出目の評価と移動 */
+async function resolveRoll(pl,states){
   const allOmote = states.every(s=>s==='omote');
   const allUra   = states.every(s=>s==='ura');
+  function finish(){ if(state.over) return; endTurn(); }
 
   if(allOmote){
     setMsg('<span class="hl">全部 表！</span> スタートへ戻って昇格');
@@ -689,11 +705,6 @@ async function doRoll(){
   else setMsg('動けず。その場で待機。');
   await sleep(400);
   finish();
-
-  function finish(){
-    if(state.over) return;
-    endTurn();
-  }
 }
 
 /* move step by step, handling start-cross & corner warp */
@@ -754,16 +765,27 @@ function endTurn(){
   if(state.over) return;
   state.busy=false;
   state.turn=1-state.turn;
-  updateCards();                 // 手番側ボタンが点灯、相手側はdim
+  updateCards();
   const cpuTurn = state.mode==='solo' && state.turn===state.cpu;
   setKicker(cpuTurn ? 'CPUの番' : (state.turn===0?'先手の番':'後手の番'));
-  setTimeout(()=>{
-    if(state.over) return;
-    if(cpuTurn) setMsg('CPUの番です。');
-    else setMsg(`${state.turn===0?'先手':'後手'}の番。金を振ってください。`);
-  },1300);
+  setTimeout(()=>{ centerIdlePrompt(); },1300);
   // ひとりモード：CPUの番は自動で振る
   if(cpuTurn) setTimeout(maybeCpuRoll, 1600);
+}
+
+/* 手番待ち：人間なら中央をタップ誘導、CPUなら待機表示 */
+function centerIdlePrompt(){
+  if(state.over || state.busy || state.spinning) return;
+  const cpuTurn = state.mode==='solo' && state.turn===state.cpu;
+  const c=document.querySelector('.center');
+  if(cpuTurn){
+    if(c) c.classList.remove('live');
+    setMsg('CPUの番です。');
+  }else{
+    if(c) c.classList.add('live');
+    const who = state.mode==='solo' ? 'あなた' : (state.turn===0?'先手':'後手');
+    setMsg(`${who}の番。<span class="hl">金をタップ</span>して振る`);
+  }
 }
 
 function maybeCpuRoll(){
@@ -791,6 +813,7 @@ function startGame(){
   state.ladder=LADDERS[state.version];
   state.turn=0; state.pos=[START1,START2]; state.rank=[0,0];
   state.skip=[false,false]; state.busy=false; state.over=false;
+  state.spinning=false;
   const solo = state.mode==='solo';
   $('#game').classList.toggle('solo', solo);
   $('#card2 .pname').textContent = solo ? 'CPU ・ 玉' : '後手・玉';
@@ -799,7 +822,7 @@ function startGame(){
   $('#menu').classList.remove('on');
   $('#game').classList.add('on');
   setKicker('先手の番');
-  setMsg(solo ? 'あなたは先手。金を振ってください。' : '先手からどうぞ。金を振ってください。');
+  centerIdlePrompt();
 }
 function toMenu(){
   $('#game').classList.remove('on');
@@ -808,23 +831,31 @@ function toMenu(){
 
 /* ---------- events ---------- */
 $('#startBtn').addEventListener('click',startGame);
-$('#rollBtn1').addEventListener('click',doRoll);
-$('#rollBtn2').addEventListener('click',doRoll);
 document.querySelectorAll('.quit-btn').forEach(b=>b.addEventListener('click',toMenu));
 document.querySelectorAll('.rules-btn').forEach(b=>b.addEventListener('click',()=>$('#rulesOverlay').classList.add('on')));
-$('#menuRulesBtn').addEventListener('click',()=>$('#rulesOverlay').classList.add('on'));
 $('#rulesClose').addEventListener('click',()=>$('#rulesOverlay').classList.remove('on'));
 $('#rulesOverlay').addEventListener('click',e=>{if(e.target===$('#rulesOverlay'))$('#rulesOverlay').classList.remove('on');});
 $('#winClose').addEventListener('click',()=>{$('#winOverlay').classList.remove('on'); toMenu();});
+
+// 中央の金をタップ：1回目で回転開始、2回目で停止（CPUの手番は自動）
+document.addEventListener('click',(e)=>{
+  if(state.over) return;
+  if(state.mode==='solo' && state.turn===state.cpu) return;     // CPUは自動
+  if(!e.target.closest('.center')) return;                      // 金（中央）だけ反応
+  if(state.spinning){
+    if(Date.now()-state.spinStart < 300) return;                // 押し始め直後の誤停止を防止
+    stopSpin();                                                 // 2回目：止める
+  }else if(!state.busy){
+    doRoll();                                                   // 1回目：回し始める
+  }
+});
 
 /* ---------- init ---------- */
 refreshPreview();
 </script>
 <script>
 if('serviceWorker' in navigator){
-  window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js').catch(function(){});
-  });
+  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
 </script>
 </body>
